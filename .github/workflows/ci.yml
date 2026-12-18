@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ["7.4", "8.2"]
+        php-version: ["7.4", "8.2", "8.3", "8.4", "8.5"]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,7 +33,10 @@ jobs:
       - name: PHPCS (WordPress Coding Standards)
         run: composer run phpcs
 
+      # Psalm 4 падает на PHP 8.4+ (deprecation неявного nullable в amphp/amp превращается в исключение),
+      # а статическому анализу не нужна вся матрица — гоняем его до 8.3 включительно.
       - name: Psalm (static analysis)
+        if: ${{ !contains(fromJSON('["8.4", "8.5"]'), matrix.php-version) }}
         run: composer run psalm
 
       - name: PHPUnit (unit tests)
