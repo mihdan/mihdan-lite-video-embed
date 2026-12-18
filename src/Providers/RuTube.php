@@ -109,6 +109,10 @@ class RuTube extends Provider {
 
 		$body = json_decode( wp_remote_retrieve_body( $request ), true );
 
+		if ( empty( $body['embed_url'] ) ) {
+			return [];
+		}
+
 		return [
 			'duration'      => Utils::iso8601_duration( (int) $body['duration'] ),
 			'name'          => $body['title'],
