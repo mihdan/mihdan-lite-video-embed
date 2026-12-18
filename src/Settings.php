@@ -43,6 +43,7 @@ class Settings {
 		add_filter( 'install_plugins_nonmenu_tabs', array( $this, 'install_plugins_nonmenu_tabs' ) );
 		add_filter( 'install_plugins_table_api_args_' . Utils::get_plugin_slug(), array( $this, 'install_plugins_table_api_args' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_enqueue_scripts' ) );
+		add_action( 'load-settings_page_' . Utils::get_plugin_slug(), array( $this, 'add_help_tabs' ) );
 		add_filter( 'admin_body_class', array( $this, 'admin_body_class' ) );
 	}
 
@@ -63,14 +64,100 @@ class Settings {
 	}
 
 	/**
-	 * Enqueue admin scripts required by the "Plugins" settings tab.
+	 * Подключает скрипты для вкладки «Плагины» и значков «?» контекстной помощи.
+	 *
+	 * @param string $hook_suffix Хук текущей страницы админки.
 	 *
 	 * @return void
 	 */
-	public function admin_enqueue_scripts() {
+	public function admin_enqueue_scripts( $hook_suffix = '' ) {
 		wp_enqueue_script( 'plugin_install' );
 		wp_enqueue_script( 'updates' );
 		add_thickbox();
+
+		if ( 'settings_page_' . Utils::get_plugin_slug() !== $hook_suffix ) {
+			return;
+		}
+
+		// Клик по «?» раскрывает панель «Помощь» WordPress и переключает её на нужную вкладку.
+		$js = "document.addEventListener( 'click', function ( e ) {
+			var toggle = e.target.closest( '.mlye-help-tab-toggle' ), link, tab;
+			if ( ! toggle ) { return; }
+			e.preventDefault();
+			link = document.getElementById( 'contextual-help-link' );
+			if ( link && 'true' !== link.getAttribute( 'aria-expanded' ) ) { link.click(); }
+			tab = document.querySelector( '#tab-link-mlye_' + toggle.dataset.tab + ' a' );
+			if ( tab ) { tab.click(); }
+			window.scrollTo( { top: 0, behavior: 'smooth' } );
+		} );";
+
+		$css = '.mlye-help-tab-toggle{display:inline-block;width:14px;height:14px;line-height:14px;margin-left:4px;text-align:center;border:2px solid #2271b1;border-radius:50%;color:#2271b1;font-size:12px;text-decoration:none;cursor:help;vertical-align:text-bottom;user-select:none}';
+
+		wp_add_inline_script( 'common', $js );
+		wp_add_inline_style( 'common', $css );
+	}
+
+	/**
+	 * Добавляет вкладки контекстной помощи («Помощь» вверху страницы) на экран настроек плагина.
+	 *
+	 * Подробные инструкции живут здесь, а у полей — короткое описание и значок «?»,
+	 * который открывает нужную вкладку (см. Options::get_help_tab_toggle()).
+	 *
+	 * @return void
+	 */
+	public function add_help_tabs() {
+		$screen = get_current_screen();
+
+		if ( ! $screen ) {
+			return;
+		}
+
+		$tabs = array(
+			'general'         => array(
+				'title'   => __( 'How it works', 'mihdan-lite-youtube-embed' ),
+				'content' => __( '<h2>How it works</h2><p>Paste a link to a video on its own line in a post, or into the "Embed" block. The plugin replaces the heavy player with a lightweight preview; the real player is loaded only when the visitor clicks it.</p><p>Supported services: <strong>YouTube</strong>, <strong>RuTube</strong>, <strong>VK Video</strong>, <strong>Dzen</strong> and <strong>Kinescope</strong>. No API keys are required — keys only let the plugin fetch richer video data (preview, title, description, duration).</p><p>Settings on the "General" tab (player size, lazy load, microdata) apply to all services.</p>', 'mihdan-lite-youtube-embed' ),
+			),
+			'youtube_api_key' => array(
+				'title'   => __( 'YouTube API key', 'mihdan-lite-youtube-embed' ),
+				'content' => __( '<h2>YouTube API key</h2><p>Optional. Without a key videos are still embedded and the title is taken from YouTube oEmbed. With a key the plugin also fetches the description, duration and upload date for schema.org markup.</p><h3>How to get a key</h3><ol><li>Open <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank">YouTube Data API v3</a> in Google Cloud Console and create a project if you have none.</li><li>Click "Enable".</li><li>Go to "APIs &amp; Services → Credentials", click "Create credentials → API key".</li><li>Copy the key into the "API Key" field on the "YouTube" tab and save.</li></ol>', 'mihdan-lite-youtube-embed' ),
+			),
+			'vk_access_token' => array(
+				'title'   => __( 'VK access token', 'mihdan-lite-youtube-embed' ),
+				'content' => __( '<h2>VK access token</h2><p>Optional. Without a token VK videos are still embedded, but the preview image and title are taken from the post (its featured image and title). With a token the plugin fetches the real preview, title, description and duration via the VK API method <code>video.get</code>.</p><p>A <strong>user access token</strong> is required — the service key of a VK app does not work for <code>video.get</code>. A YouTube key is not needed for VK.</p><h3>How to get a token</h3><ol><li>Open <a href="https://vkhost.github.io/" target="_blank">vkhost.github.io</a> and choose any app.</li><li>In the settings, grant the <code>video</code> and <code>offline</code> permissions (<code>offline</code> makes the token never expire).</li><li>Allow access; you will be redirected to a page whose address contains <code>access_token=vk1.a...</code>.</li><li>Copy the value between <code>access_token=</code> and <code>&amp;expires_in</code> into the "Access Token" field on the "VK Video" tab and save.</li></ol><p>Do not share the token with anyone: it gives access to your VK account.</p>', 'mihdan-lite-youtube-embed' ),
+			),
+			'rutube'          => array(
+				'title'   => __( 'RuTube', 'mihdan-lite-youtube-embed' ),
+				'content' => __( '<h2>RuTube</h2><p>RuTube needs no API key or settings — just paste a link on its own line or into the "Embed" block. Supported links:</p><ul><li><code>https://rutube.ru/video/{id}/</code></li><li><code>https://rutube.ru/shorts/{id}/</code></li><li><code>https://rutube.ru/live/video/{id}/</code></li><li><code>https://rutube.ru/plst/{id}/</code> — playlist</li></ul>', 'mihdan-lite-youtube-embed' ),
+			),
+			'dzen'            => array(
+				'title'   => __( 'Dzen', 'mihdan-lite-youtube-embed' ),
+				'content' => __( '<h2>Dzen</h2><p>No API key is needed. Only <strong>embed links</strong> of the form <code>https://dzen.ru/embed/{id}</code> are supported: Dzen has no oEmbed, and a regular link from the address bar (<code>dzen.ru/video/watch/…</code>) has a different ID than the player.</p><h3>How to get the embed link</h3><ol><li>Open the video on dzen.ru.</li><li>Click "Share" → "Embed" (or "Code for embedding").</li><li>In the iframe code, copy the address from the <code>src="…"</code> attribute, e.g. <code>https://dzen.ru/embed/vkwv7h1XubhU</code>. Parameters after <code>?</code> can be left as is.</li><li>Paste it on its own line in a post or into the "Embed" block.</li></ol><p>The title, preview, duration and upload date are taken from the Dzen player page automatically.</p>', 'mihdan-lite-youtube-embed' ),
+			),
+			'kinescope'       => array(
+				'title'   => __( 'Kinescope', 'mihdan-lite-youtube-embed' ),
+				'content' => __( '<h2>Kinescope</h2><p>No API key is needed — paste a link to the video on its own line or into the "Embed" block. Supported links:</p><ul><li><code>https://kinescope.io/{id}</code> — a share link</li><li><code>https://kinescope.io/embed/{id}</code> — a player link</li></ul><p>The title, description, preview, duration and upload date are taken from the video page automatically.</p><p>If the video is restricted to specific domains in Kinescope, add your site to the allowed list, otherwise the player will not start.</p>', 'mihdan-lite-youtube-embed' ),
+			),
+			'cache'           => array(
+				'title'   => __( 'Cache', 'mihdan-lite-youtube-embed' ),
+				'content' => __( '<h2>Cache</h2><p>WordPress caches embeds, so changes in the settings or in the video itself may not show up on already published posts. To refresh them, open the "Tools" tab, check "Clear Cache" and save.</p>', 'mihdan-lite-youtube-embed' ),
+			),
+		);
+
+		foreach ( $tabs as $id => $tab ) {
+			$screen->add_help_tab(
+				array(
+					'id'      => 'mlye_' . $id,
+					'title'   => $tab['title'],
+					'content' => $tab['content'],
+				)
+			);
+		}
+
+		$screen->set_help_sidebar(
+			'<p><strong>' . esc_html__( 'Need help?', 'mihdan-lite-youtube-embed' ) . '</strong></p>' .
+			'<p><a href="https://wordpress.org/support/plugin/mihdan-lite-youtube-embed/" target="_blank">' . esc_html__( 'Support forum', 'mihdan-lite-youtube-embed' ) . '</a></p>' .
+			'<p><a href="https://t.me/+BMLrs_JudDg3Y2Zi" target="_blank">' . esc_html__( 'Telegram chat', 'mihdan-lite-youtube-embed' ) . '</a></p>'
+		);
 	}
 
 	/**
@@ -115,6 +202,13 @@ class Settings {
 		$this->wposa->add_section(
 			array(
 				'id'    => 'mlye_general',
+				'title' => __( 'General', 'mihdan-lite-youtube-embed' ),
+			)
+		);
+
+		$this->wposa->add_section(
+			array(
+				'id'    => 'mlye_youtube',
 				'title' => __( 'YouTube', 'mihdan-lite-youtube-embed' ),
 			)
 		);
@@ -122,11 +216,23 @@ class Settings {
 		$this->wposa->add_field(
 			'mlye_general',
 			array(
+				'id'       => 'general_notice',
+				'type'     => 'html',
+				'name'     => __( 'How it works', 'mihdan-lite-youtube-embed' ),
+				'help_tab' => 'general',
+				'desc'     => __( 'Paste a YouTube, RuTube, VK Video, Dzen or Kinescope link on its own line (or into the "Embed" block) and the plugin replaces it with a lightweight player.<br />The settings on this tab apply to all video services. Service-specific options are on the tabs of each service.', 'mihdan-lite-youtube-embed' ),
+			)
+		);
+
+		$this->wposa->add_field(
+			'mlye_youtube',
+			array(
 				'id'          => 'api_key',
 				'type'        => 'text',
 				'name'        => __( 'API Key', 'mihdan-lite-youtube-embed' ),
 				'placeholder' => 'AIzaSyDe12JAR7DaIzUSGFIfiMuPPIOf1YMaKr4',
-				'desc'        => __( 'Plugin uses YouTube\'s API to fetch information on each video. <br />For your site to use that API, you will have to <a href="https://console.developers.google.com/apis/library" target="_blank">register</a> your site as a new application, <br />enable the YouTube API for it and get a server key and fill it out here.', 'mihdan-lite-youtube-embed' ),
+				'help_tab'    => 'youtube_api_key',
+				'desc'        => __( 'Optional. Needed only to fetch the description, duration and upload date of YouTube videos.', 'mihdan-lite-youtube-embed' ),
 			)
 		);
 
@@ -207,7 +313,7 @@ class Settings {
 		);
 
 		$this->wposa->add_field(
-			'mlye_general',
+			'mlye_youtube',
 			array(
 				'id'      => 'iframe_support',
 				'type'    => 'select',
@@ -222,7 +328,7 @@ class Settings {
 		);
 
 		$this->wposa->add_field(
-			'mlye_general',
+			'mlye_youtube',
 			array(
 				'id'      => 'hide_related_video',
 				'type'    => 'select',
@@ -237,7 +343,7 @@ class Settings {
 		);
 
 		$this->wposa->add_field(
-			'mlye_general',
+			'mlye_youtube',
 			array(
 				'id'      => 'preview_quality',
 				'type'    => 'select',
@@ -291,7 +397,62 @@ class Settings {
 				'type'        => 'text',
 				'name'        => __( 'Access Token', 'mihdan-lite-youtube-embed' ),
 				'placeholder' => 'vk1.a.i3cFnUkRpoWSlUq3l921Oqc5...',
-				'desc'        => __( 'Plugin uses VK\'s API to fetch information on each video. <br />For your site to use that API, you will get a server key and fill it out here have to <a href="https://console.developers.google.com/apis/library" target="_blank">register</a> your site as a new application, <br />enable the YouTube API for it and get a server key and fill it out here.', 'mihdan-lite-youtube-embed' ),
+				'help_tab'    => 'vk_access_token',
+				'desc'        => __( 'Optional. A <strong>user access token</strong> (not the service key of an app) to fetch the real preview, title and duration of VK videos.', 'mihdan-lite-youtube-embed' ),
+			)
+		);
+
+		$this->wposa->add_section(
+			array(
+				'id'    => 'mlye_rutube',
+				'title' => __( 'RuTube', 'mihdan-lite-youtube-embed' ),
+			)
+		);
+
+		$this->wposa->add_field(
+			'mlye_rutube',
+			array(
+				'id'       => 'rutube_notice',
+				'help_tab' => 'rutube',
+				'type'     => 'html',
+				'name'     => __( 'How to embed', 'mihdan-lite-youtube-embed' ),
+				'desc'     => __( 'RuTube needs no API key or settings — just paste a link to the video on its own line or into the "Embed" block.<br />Supported links:<br /><code>https://rutube.ru/video/{id}/</code><br /><code>https://rutube.ru/shorts/{id}/</code><br /><code>https://rutube.ru/live/video/{id}/</code><br /><code>https://rutube.ru/plst/{id}/</code> (playlist)<br />Player size, lazy load and microdata are configured on the "General" tab.', 'mihdan-lite-youtube-embed' ),
+			)
+		);
+
+		$this->wposa->add_section(
+			array(
+				'id'    => 'mlye_dzen',
+				'title' => __( 'Dzen', 'mihdan-lite-youtube-embed' ),
+			)
+		);
+
+		$this->wposa->add_field(
+			'mlye_dzen',
+			array(
+				'id'       => 'dzen_notice',
+				'type'     => 'html',
+				'name'     => __( 'How to embed', 'mihdan-lite-youtube-embed' ),
+				'help_tab' => 'dzen',
+				'desc'     => __( 'Dzen needs no API key or settings, but only <strong>embed links</strong> are supported: <code>https://dzen.ru/embed/{id}</code>.<br />A regular link from the address bar (<code>dzen.ru/video/watch/…</code>) will not work — its ID differs from the player ID.<br />To get the embed link, open the video, click "Share" → "Embed" and copy the address from the <code>src="…"</code> attribute.', 'mihdan-lite-youtube-embed' ),
+			)
+		);
+
+		$this->wposa->add_section(
+			array(
+				'id'    => 'mlye_kinescope',
+				'title' => __( 'Kinescope', 'mihdan-lite-youtube-embed' ),
+			)
+		);
+
+		$this->wposa->add_field(
+			'mlye_kinescope',
+			array(
+				'id'       => 'kinescope_notice',
+				'type'     => 'html',
+				'name'     => __( 'How to embed', 'mihdan-lite-youtube-embed' ),
+				'help_tab' => 'kinescope',
+				'desc'     => __( 'Kinescope needs no API key or settings — just paste a link to the video on its own line or into the "Embed" block.<br />Supported links:<br /><code>https://kinescope.io/{id}</code><br /><code>https://kinescope.io/embed/{id}</code><br />The video must be available for embedding (not restricted to specific domains that exclude your site).', 'mihdan-lite-youtube-embed' ),
 			)
 		);
 
@@ -305,10 +466,11 @@ class Settings {
 		$this->wposa->add_field(
 			'mlye_tools',
 			array(
-				'id'   => 'clear_cache',
-				'type' => 'checkbox',
-				'name' => __( 'Clear Cache', 'mihdan-lite-youtube-embed' ),
-				'desc' => __( 'Clear oEmbed cache for all posts.', 'mihdan-lite-youtube-embed' ),
+				'id'       => 'clear_cache',
+				'help_tab' => 'cache',
+				'type'     => 'checkbox',
+				'name'     => __( 'Clear Cache', 'mihdan-lite-youtube-embed' ),
+				'desc'     => __( 'Clear oEmbed cache for all posts.', 'mihdan-lite-youtube-embed' ),
 			)
 		);
 

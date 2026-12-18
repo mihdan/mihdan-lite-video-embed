@@ -92,6 +92,13 @@ final class MainTest extends TestCase {
 			public $postmeta = 'wp_postmeta';
 
 			/**
+			 * Fake options table name.
+			 *
+			 * @var string
+			 */
+			public $options = 'wp_options';
+
+			/**
 			 * Queries recorded by query().
 			 *
 			 * @var array
@@ -124,7 +131,8 @@ final class MainTest extends TestCase {
 		$result = $main->maybe_clear_cache( [ 'clear_cache' => 'on' ], [] );
 
 		$this->assertSame( 'off', $result['clear_cache'] );
-		$this->assertCount( 1, $wpdb->queries );
+		$this->assertCount( 2, $wpdb->queries );
+		$this->assertStringContainsString( '_transient_mlye_cache_', $wpdb->queries[1] );
 	}
 
 	/**
@@ -136,5 +144,46 @@ final class MainTest extends TestCase {
 		$value = [ 'clear_cache' => 'off' ];
 
 		$this->assertSame( $value, $main->maybe_clear_cache( $value, [] ) );
+	}
+
+	/**
+	 * YouTube options are copied from mlye_general into mlye_youtube once.
+	 */
+	public function test_migrate_youtube_options_copies_youtube_keys() {
+		WP_Mock::userFunction( 'get_option' )->with( 'mlye_youtube' )->andReturn( false );
+		WP_Mock::userFunction( 'get_option' )->with( 'mlye_general' )->andReturn(
+			[
+				'api_key'         => 'KEY',
+				'preview_quality' => 'hqdefault',
+				'player_size'     => '16x9',
+			]
+		);
+		WP_Mock::userFunction( 'add_option' )
+			->once()
+			->with(
+				'mlye_youtube',
+				[
+					'api_key'         => 'KEY',
+					'preview_quality' => 'hqdefault',
+				]
+			);
+
+		Main::maybe_migrate_youtube_options();
+
+		// Ожидания once()/never() проверяет Mockery в WP_Mock::tearDown().
+		$this->addToAssertionCount( 1 );
+	}
+
+	/**
+	 * Nothing is migrated once mlye_youtube already exists.
+	 */
+	public function test_migrate_youtube_options_skips_when_already_migrated() {
+		WP_Mock::userFunction( 'get_option' )->with( 'mlye_youtube' )->andReturn( [ 'api_key' => 'NEW' ] );
+		WP_Mock::userFunction( 'add_option' )->never();
+
+		Main::maybe_migrate_youtube_options();
+
+		// Ожидания once()/never() проверяет Mockery в WP_Mock::tearDown().
+		$this->addToAssertionCount( 1 );
 	}
 }

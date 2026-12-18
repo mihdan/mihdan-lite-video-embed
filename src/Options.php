@@ -71,6 +71,23 @@ if ( ! class_exists( 'Options' ) ) :
 		}
 
 		/**
+		 * Возвращает значок «?», открывающий вкладку контекстной помощи WordPress.
+		 *
+		 * Клик обрабатывает inline-скрипт из Settings::admin_enqueue_scripts().
+		 *
+		 * @param string $tab_id ID вкладки помощи без префикса `mlye_`.
+		 *
+		 * @return string HTML-разметка значка.
+		 */
+		public function get_help_tab_toggle( string $tab_id ): string {
+			return sprintf(
+				' <a href="#" class="mlye-help-tab-toggle" data-tab="%s" title="%s">?</a>',
+				esc_attr( $tab_id ),
+				esc_attr__( 'Click to show Help tab', 'mihdan-lite-youtube-embed' )
+			);
+		}
+
+		/**
 		 * Admin Scripts.
 		 *
 		 * @since 1.0.0
@@ -291,6 +308,11 @@ if ( ! class_exists( 'Options' ) ) :
 
 					// Sanitize Callback.
 					$sanitize_callback = isset( $field['sanitize_callback'] ) ? $field['sanitize_callback'] : '';
+
+					// Help tab toggle «?» next to the field title.
+					if ( ! empty( $field['help_tab'] ) ) {
+						$name .= $this->get_help_tab_toggle( $field['help_tab'] );
+					}
 
 					$args = array(
 						'id'                => $id,
