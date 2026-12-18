@@ -97,6 +97,61 @@ final class VKTest extends TestCase {
 	}
 
 	/**
+	 * The preview is taken from the image array: the largest one not wider than 1280px.
+	 */
+	public function test_get_thumbnail_url_picks_from_image_array() {
+		$item = [
+			'image' => [
+				[
+					'width' => 2048,
+					'url'   => 'https://vk/2048.jpg',
+				],
+				[
+					'width' => 320,
+					'url'   => 'https://vk/320.jpg',
+				],
+				[
+					'width' => 1280,
+					'url'   => 'https://vk/1280.jpg',
+				],
+			],
+		];
+
+		$this->assertSame( 'https://vk/1280.jpg', VK::get_thumbnail_url( $item ) );
+		$this->assertSame( 'https://vk/2048.jpg', VK::get_thumbnail_url( [ 'image' => [ $item['image'][0] ] ] ) );
+		$this->assertSame( '', VK::get_thumbnail_url( [] ) );
+	}
+
+	/**
+	 * A restricted video (no player, content_restricted) gives no data, so the fallback is used.
+	 */
+	public function test_get_data_returns_empty_array_for_restricted_video() {
+		$vk = $this->make_vk( 'TOKEN' );
+
+		$body = json_encode(
+			[
+				'response' => [
+					'items' => [
+						[
+							'content_restricted' => 1,
+							'duration'           => 0,
+							'date'               => 0,
+							'title'              => 'Доступ ограничен',
+							'description'        => '',
+						],
+					],
+				],
+			]
+		);
+
+		WP_Mock::userFunction( 'wp_remote_get' )->andReturn( [ 'body' => $body ] );
+		WP_Mock::userFunction( 'wp_remote_retrieve_response_code' )->andReturn( 200 );
+		WP_Mock::userFunction( 'wp_remote_retrieve_body' )->andReturn( $body );
+
+		$this->assertSame( [], $vk->get_data( '-38661454_456292170' ) );
+	}
+
+	/**
 	 * Happy path: converts duration to ISO8601 and builds an autoplay player URL.
 	 */
 	public function test_get_data_happy_path() {
@@ -152,7 +207,8 @@ final class VKTest extends TestCase {
 
 		$data = $vk->get_fallback_data( '-123_456' );
 
-		$this->assertStringContainsString( 'oid=--123', $data['player_src'] );
+		$this->assertStringContainsString( 'oid=-123&', $data['player_src'] );
+		$this->assertStringNotContainsString( 'oid=--', $data['player_src'] );
 		$this->assertStringContainsString( 'id=456', $data['player_src'] );
 	}
 

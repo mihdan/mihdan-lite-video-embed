@@ -44,7 +44,7 @@ final class YouTubeTest extends TestCase {
 	}
 
 	/**
-	 * Create a YouTube instance with the given `mlye_general` option values.
+	 * Create a YouTube instance with the given `mlye_general` / `mlye_youtube` option values.
 	 *
 	 * @param array $options Option values keyed by field id.
 	 *
@@ -61,6 +61,10 @@ final class YouTubeTest extends TestCase {
 
 		WP_Mock::userFunction( 'get_option' )
 			->with( 'mlye_general' )
+			->andReturn( $options );
+
+		WP_Mock::userFunction( 'get_option' )
+			->with( 'mlye_youtube' )
 			->andReturn( $options );
 
 		return new YouTube();

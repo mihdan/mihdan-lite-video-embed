@@ -4,8 +4,7 @@
     <HookNotFound occurrences="1">
       <code>add_filter( 'pre_update_option_mlye_tools', array( $this, 'maybe_clear_cache' ), 10, 2 )</code>
     </HookNotFound>
-    <InvalidScalarArgument occurrences="2">
-      <code>filemtime( Utils::get_plugin_path() . '/assets/dist/js/admin.js' )</code>
+    <InvalidScalarArgument occurrences="1">
       <code>filemtime( Utils::get_plugin_path() . '/assets/dist/js/frontend.js' )</code>
     </InvalidScalarArgument>
   </file>
@@ -42,7 +41,7 @@
   <file src="src/Providers/YouTube.php">
     <HookNotFound occurrences="2">
       <code>add_filter( 'mlye/youtube/render', [ $this, 'auto_embed_content' ] )</code>
-      <code>add_filter( 'pre_update_option_mlye_general', array( $this, 'maybe_validate_api_key' ), 10, 2 )</code>
+      <code>add_filter( 'pre_update_option_mlye_youtube', array( $this, 'maybe_validate_api_key' ), 10, 2 )</code>
     </HookNotFound>
     <NonInvariantDocblockPropertyType occurrences="1">
       <code>$api_key</code>

@@ -14,6 +14,11 @@ use Exception;
  */
 abstract class Provider {
 	/**
+	 * Префикс transient-кэша данных о видео.
+	 */
+	const CACHE_PREFIX = 'mlye_cache_';
+
+	/**
 	 * Provider identifier.
 	 *
 	 * @var string
@@ -58,6 +63,13 @@ abstract class Provider {
 	 * @var string
 	 */
 	protected string $api_key;
+
+	/**
+	 * Имя файла шаблона в templates/ без .php. Пусто — используется ID провайдера.
+	 *
+	 * @var string
+	 */
+	protected string $template = '';
 
 	/**
 	 * Constructor.
@@ -136,10 +148,12 @@ abstract class Provider {
 	 * @return string
 	 */
 	protected function load_template( array $args ) {
-		if ( file_exists( MIHDAN_LITE_YOUTUBE_EMBED_DIR . '/templates/' . $this->get_id() . '.php' ) ) {
+		$file = MIHDAN_LITE_YOUTUBE_EMBED_DIR . '/templates/' . ( $this->template ? $this->template : $this->get_id() ) . '.php';
+
+		if ( file_exists( $file ) ) {
 			extract( $args ); // phpcs:ignore
 
-			$template = require MIHDAN_LITE_YOUTUBE_EMBED_DIR . '/templates/' . $this->get_id() . '.php';
+			$template = require $file;
 
 			$template = str_replace(
 				[ "\n", "\t", "\r", '  ' ],
@@ -155,6 +169,36 @@ abstract class Provider {
 		}
 
 		return '';
+	}
+
+	/**
+	 * Возвращает данные о видео из кэша или получает их и кэширует на сутки.
+	 *
+	 * Обработчики wp_embed_register_handler() WordPress не кэширует, а эти данные
+	 * получаются HTTP-запросом к сервису — без кэша запрос уходил бы при каждом показе записи.
+	 * Пустой результат (ошибка сервиса) не кэшируется, чтобы повторить запрос в следующий раз.
+	 * Сбрасывается кнопкой «Clear Cache» (см. Main::clear_oembed_cache()).
+	 *
+	 * @param string   $video_id ID видео у провайдера.
+	 * @param callable $callback Функция, возвращающая массив данных о видео.
+	 *
+	 * @return array Данные о видео или пустой массив.
+	 */
+	protected function remember( string $video_id, callable $callback ): array {
+		$key  = self::CACHE_PREFIX . $this->get_id() . '_' . md5( $video_id );
+		$data = get_transient( $key );
+
+		if ( is_array( $data ) ) {
+			return $data;
+		}
+
+		$data = (array) $callback();
+
+		if ( $data ) {
+			set_transient( $key, $data, DAY_IN_SECONDS );
+		}
+
+		return $data;
 	}
 
 	/**

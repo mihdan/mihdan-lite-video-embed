@@ -81,7 +81,7 @@ class YouTube extends Provider {
 	public function __construct() {
 		parent::__construct();
 
-		$this->api_key = Options::get( 'api_key', 'mlye_general' );
+		$this->api_key = Options::get( 'api_key', 'mlye_youtube' );
 		$this->timeout = Options::get( 'timeout', 'mlye_general' );
 	}
 
@@ -93,7 +93,7 @@ class YouTube extends Provider {
 	public function setup_hooks(): void {
 		add_filter( 'the_content', array( $this, 'parse_iframe' ) );
 		add_action( 'init', [ $this, 'remove_provider' ] );
-		add_filter( 'pre_update_option_mlye_general', array( $this, 'maybe_validate_api_key' ), 10, 2 );
+		add_filter( 'pre_update_option_mlye_youtube', array( $this, 'maybe_validate_api_key' ), 10, 2 );
 		add_filter( 'oembed_remote_get_args', array( $this, 'oembed_remote_set_timeout' ), 10, 2 );
 		add_filter( 'oembed_dataparse', array( $this, 'oembed_html' ), 100, 3 );
 		add_filter( 'mlye/youtube/render', [ $this, 'auto_embed_content' ] );
@@ -219,7 +219,7 @@ class YouTube extends Provider {
 
 		$player_size = explode( 'x', Options::get( 'player_size', 'mlye_general', '16x9' ) );
 
-		if ( 'yes' === Options::get( 'hide_related_video', 'mlye_general' ) ) {
+		if ( 'yes' === Options::get( 'hide_related_video', 'mlye_youtube' ) ) {
 			$player_parameters = add_query_arg(
 				[
 					'rel'            => 0,
@@ -273,7 +273,7 @@ class YouTube extends Provider {
 		$params = array(
 			'use_microdata'   => ( 'yes' === Options::get( 'use_microdata', 'mlye_general' ) ),
 			'use_lazy_load'   => ( 'yes' === Options::get( 'use_lazy_load', 'mlye_general' ) ),
-			'preview_quality' => Options::get( 'preview_quality', 'mlye_general', 'auto' ),
+			'preview_quality' => Options::get( 'preview_quality', 'mlye_youtube', 'auto' ),
 			'video_id'        => $video_id,
 			'player_width'    => in_array( $player_size[0], array( '16', '4', '9' ), true ) ? 1280 : $player_size[0],
 			'player_height'   => in_array( $player_size[1], array( '9', '3', '16' ), true ) ? 720 : $player_size[1],
@@ -405,7 +405,7 @@ class YouTube extends Provider {
 			return $content;
 		}
 
-		if ( 'yes' !== Options::get( 'iframe_support', 'mlye_general', 'no' ) ) {
+		if ( 'yes' !== Options::get( 'iframe_support', 'mlye_youtube', 'no' ) ) {
 			return $content;
 		}
 
@@ -572,7 +572,7 @@ class YouTube extends Provider {
 	 * @return string
 	 */
 	public function get_preview_url( string $video_id ): string {
-		$quality = Options::get( 'preview_quality', 'mlye_general', 'auto' );
+		$quality = Options::get( 'preview_quality', 'mlye_youtube', 'auto' );
 
 		if ( 'auto' === $quality ) {
 			foreach ( [ 'maxresdefault', 'sddefault', 'hqdefault', 'mqdefault' ] as $size ) {

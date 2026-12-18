@@ -48,7 +48,7 @@ class VK extends Provider {
 	 *
 	 * @var string
 	 */
-	protected string $oembed_url = 'https://vk.com/video_ext.php?oid=-%d&id=%d&autoplay=1&hash=7a04b96977ca1c88&hd=1';
+	protected string $oembed_url = 'https://vk.com/video_ext.php?oid=%d&id=%d&autoplay=1&hd=1';
 
 	/**
 	 * Provider API URL.
@@ -91,7 +91,7 @@ class VK extends Provider {
 	 *
 	 * @param   string $video_id  Video ID.
 	 *
-	 * @return array
+	 * @return array Данные о видео или пустой массив, если API недоступен, ролик не найден или закрыт для встраивания.
 	 * @throws JsonException If the API response body is not valid JSON.
 	 */
 	public function get_data( string $video_id ): array {
@@ -122,14 +122,67 @@ class VK extends Provider {
 
 		$data = $body['response']['items'][0];
 
+		// Закрытый ролик (ограничение сообщества, 18+ и т.п.): плеера нет, дата и длительность нулевые.
+		// Возвращаем «нет данных», чтобы сработал запасной вариант с данными записи.
+		if ( ! empty( $data['content_restricted'] ) || empty( $data['player'] ) ) {
+			return [];
+		}
+
 		return [
 			'duration'      => Utils::iso8601_duration( $data['duration'] ),
 			'name'          => $data['title'],
 			'description'   => Utils::sanitize_video_description( $data['description'] ),
 			'upload_date'   => gmdate( 'c', $data['date'] ),
-			'thumbnail_url' => $data['photo_1280'],
+			'thumbnail_url' => self::get_thumbnail_url( $data ),
 			'player_src'    => add_query_arg( 'autoplay', 1, $data['player'] ),
 		];
+	}
+
+	/**
+	 * Выбирает превью ролика из ответа video.get.
+	 *
+	 * Сейчас VK отдаёт превью массивом `image` разных размеров (поля `photo_*` остались
+	 * только в старых ответах). Берём самое большое не шире 1280px, иначе самое маленькое из оставшихся.
+	 *
+	 * @param array $item Элемент response.items из ответа video.get.
+	 *
+	 * @return string URL превью или пустая строка, если превью нет.
+	 */
+	public static function get_thumbnail_url( array $item ): string {
+		if ( ! empty( $item['photo_1280'] ) ) {
+			return $item['photo_1280'];
+		}
+
+		/**
+		 * Превью разных размеров.
+		 *
+		 * @var array<int, array{width: int, url: string}> $images
+		 */
+		$images = isset( $item['image'] ) ? (array) $item['image'] : [];
+		$images = array_filter(
+			$images,
+			static function ( $image ) {
+				return ! empty( $image['url'] ) && ! empty( $image['width'] );
+			}
+		);
+
+		usort(
+			$images,
+			static function ( $a, $b ) {
+				return $a['width'] <=> $b['width'];
+			}
+		);
+
+		$fit = array_filter(
+			$images,
+			static function ( $image ) {
+				return $image['width'] <= 1280;
+			}
+		);
+
+		$pick = $fit ? end( $fit ) : reset( $images );
+
+		return $pick ? (string) $pick['url'] : '';
 	}
 
 	/**

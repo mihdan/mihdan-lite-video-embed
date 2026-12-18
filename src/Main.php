@@ -10,6 +10,8 @@ namespace Mihdan\LiteYouTubeEmbed;
 use Elementor\Widgets_Manager;
 use Elementor\Plugin;
 
+use Mihdan\LiteYouTubeEmbed\Providers\Dzen;
+use Mihdan\LiteYouTubeEmbed\Providers\Kinescope;
 use Mihdan\LiteYouTubeEmbed\Providers\RuTube;
 use Mihdan\LiteYouTubeEmbed\Providers\VK;
 use Mihdan\LiteYouTubeEmbed\Providers\YouTube;
@@ -65,12 +67,11 @@ class Main {
 	public function setup_hooks(): void {
 		// Settings/Providers registration calls __() for our textdomain, which WordPress 6.7+
 		// warns about if it happens before `init` (translations aren't loadable yet).
-		add_action( 'init', array( $this, 'init' ) );
+		add_action( 'init', array( $this, 'init' ), 0 );
 
 		add_filter( 'plugin_action_links', array( $this, 'add_settings_link' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_frontend_assets' ) );
 		add_action( 'after_setup_theme', array( $this, 'enqueue_tinymce_assets' ) );
-		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_gutenberg_assets' ) );
 		add_filter( 'pre_update_option_mlye_tools', array( $this, 'maybe_clear_cache' ), 10, 2 );
 
 		register_activation_hook( Utils::get_plugin_file(), array( $this, 'on_activate' ) );
@@ -81,28 +82,50 @@ class Main {
 	 * Build settings and providers once translations are safe to load.
 	 */
 	public function init(): void {
+		self::maybe_migrate_youtube_options();
+
 		$this->wposa    = new Options( $this->utils );
 		$this->settings = new Settings( $this->wposa );
 
 		( new YouTube() )->setup_hooks();
 		( new RuTube() )->setup_hooks();
 		( new VK() )->setup_hooks();
+		( new Dzen() )->setup_hooks();
+		( new Kinescope() )->setup_hooks();
 
 		// Webcraftic Clearfy.
 		( new CreativeMotionClearfy() )->setup_hooks();
 	}
 
 	/**
-	 * Enqueue Gutenberg assets.
+	 * Переносит настройки YouTube из группы «General» в отдельную группу «YouTube».
+	 *
+	 * До 1.9.5 ключ API и YouTube-специфичные опции хранились в `mlye_general`.
+	 * Копирует их в `mlye_youtube` один раз — пока эта опция ещё не создана,
+	 * чтобы после обновления у пользователей не пропал ключ. В `mlye_general`
+	 * значения не удаляются, так что откат на старую версию ничего не ломает.
+	 *
+	 * @return void
 	 */
-	public function enqueue_gutenberg_assets() {
-		wp_enqueue_script(
-			Utils::get_plugin_slug(),
-			Utils::get_plugin_url() . '/assets/dist/js/admin.js',
-			array( 'wp-blocks' ),
-			filemtime( Utils::get_plugin_path() . '/assets/dist/js/admin.js' ),
-			false
+	public static function maybe_migrate_youtube_options(): void {
+		if ( false !== get_option( 'mlye_youtube' ) ) {
+			return;
+		}
+
+		$general = get_option( 'mlye_general' );
+
+		if ( ! is_array( $general ) ) {
+			return;
+		}
+
+		$youtube = array_intersect_key(
+			$general,
+			array_flip( array( 'api_key', 'iframe_support', 'hide_related_video', 'preview_quality' ) )
 		);
+
+		if ( $youtube ) {
+			add_option( 'mlye_youtube', $youtube );
+		}
 	}
 
 	/**
@@ -209,10 +232,17 @@ class Main {
 	}
 
 	/**
-	 * Clear all oembed cache.
+	 * Очищает кэш встраиваний: oEmbed-кэш WordPress в метаполях и transient-кэш данных о видео провайдеров.
+	 *
+	 * @return void
 	 */
 	public function clear_oembed_cache() {
 		$sql = "DELETE FROM {$this->wpdb->postmeta} WHERE LEFT(meta_key, 8) = '_oembed_'";
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$this->wpdb->query( $sql );
+
+		// Transient-кэш Provider::remember(): _transient_mlye_cache_* и _transient_timeout_mlye_cache_*.
+		$sql = "DELETE FROM {$this->wpdb->options} WHERE LEFT(option_name, 22) = '_transient_mlye_cache_' OR LEFT(option_name, 30) = '_transient_timeout_mlye_cache_'";
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$this->wpdb->query( $sql );
 	}

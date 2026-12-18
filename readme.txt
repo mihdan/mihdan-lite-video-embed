@@ -1,31 +1,33 @@
 === Lite Video Embed ===
 Contributors: mihdan
-Tags: youtube, vk, rutube, video
+Tags: youtube, vk, rutube, dzen, kinescope
 Requires at least: 5.0
 Tested up to: 7.1
-Stable tag: 1.9.4
+Stable tag: 1.10.0
 Requires PHP: 7.4
 License: GPL v2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Donate link: https://www.kobzarev.com/donate/
 
-A faster YouTube/RuTube embed.
+A faster YouTube/RuTube/VK/Dzen/Kinescope embed.
 
 == Description ==
 
-A faster YouTube/RuTube/Vkontakte embed. Renders faster than a sneeze.
+A faster YouTube/RuTube/VK/Dzen/Kinescope embed. Renders faster than a sneeze.
 
 Provide videos with a supercharged focus on visual performance. This custom element renders just like the real thing but approximately 224X faster.
 
-### ✅ For now, you can embed ###
-- YouTube video
-- RuTube video
-- Vkontakte
+### ✅ Supported video services ###
+Paste a link on its own line in a post (or into the "Embed" block) — no shortcodes needed.
+
+- **YouTube** — videos, Shorts and playlists (`youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…`). An API key is optional.
+- **RuTube** — videos, Shorts, live streams and playlists (`rutube.ru/video/…`, `rutube.ru/shorts/…`, `rutube.ru/live/video/…`, `rutube.ru/plst/…`). No key needed.
+- **VK Video** — videos and clips (`vkvideo.ru/video-…`, `vk.com/video-…`, `vkvideo.ru/clip-…`). An access token is optional.
+- **Dzen** — embed links only (`dzen.ru/embed/…`, see FAQ). No key needed.
+- **Kinescope** — `kinescope.io/{id}` and `kinescope.io/embed/{id}`. No key needed.
 
 ### ⏳ Coming soon ###
 - Odnoklassniki
-- Дзен
-- Кинескоп
 - Vimeo
 - TikTok
 
@@ -46,18 +48,75 @@ The plugin's code is covered by an automated PHPUnit test suite and checked with
 
 == Installation ==
 
-This section describes how to install the plugin and get it working.
-
-e.g.
-
-1. Upload the plugin files to the `/wp-content/plugins/plugin-name` directory, or install the plugin through the WordPress plugins screen directly.
-1. Activate the plugin through the 'Plugins' screen in WordPress
-1. Use the Settings->Plugin Name screen to configure the plugin
-1. (Make your instructions match the desired user flow for activating and installing your plugin. Include any steps that might be needed for explanatory purposes)
+1. Install the plugin through the "Plugins → Add New" screen in WordPress, or upload the plugin files to the `/wp-content/plugins/mihdan-lite-youtube-embed` directory.
+2. Activate the plugin through the "Plugins" screen.
+3. Paste a YouTube, RuTube, VK Video, Dzen or Kinescope link on its own line in a post (or into the "Embed" block) — the plugin replaces it with a lightweight player. No keys are required for this.
+4. Optionally, open "Settings → Lite Video Embed" to adjust the player size, lazy load and microdata ("General" tab) and to add API keys for richer video data:
+   * YouTube — an API key from [Google Cloud Console](https://console.cloud.google.com/apis/library/youtube.googleapis.com) with the "YouTube Data API v3" enabled.
+   * VK Video — a user access token (see FAQ).
+   * RuTube, Dzen, Kinescope — no key needed.
 
 == Frequently Asked Questions ==
 
+= Do I need an API key? =
+
+No. Videos from all services are embedded without any keys. Keys only let the plugin fetch richer data (preview image, title, description, duration) for YouTube and VK.
+
+= Which key do I need for VK Video? =
+
+A user access token — the service key of a VK app does not work for the `video.get` method. You can get one at [vkhost.github.io](https://vkhost.github.io/): choose an app, grant the `video` and `offline` permissions (so the token does not expire) and copy the `access_token` value from the address bar into the "VK Video" tab. A YouTube key is not needed for VK.
+
+Without a token VK videos are still embedded, but the preview image and title are taken from the post (its featured image and title).
+
+= How do I embed a RuTube video? =
+
+Paste a link on its own line or into the "Embed" block. Supported links:
+
+* `https://rutube.ru/video/{id}/`
+* `https://rutube.ru/shorts/{id}/`
+* `https://rutube.ru/live/video/{id}/`
+* `https://rutube.ru/plst/{id}/` (playlist)
+
+= How do I embed a Dzen video? =
+
+Only embed links are supported: `https://dzen.ru/embed/{id}`. A regular link from the address bar (`dzen.ru/video/watch/…`) will not work — Dzen has no oEmbed and its ID differs from the player ID.
+
+To get the embed link, open the video, click "Share" → "Embed" and copy the address from the `src="…"` attribute of the iframe code. Paste it on its own line or into the "Embed" block.
+
+= How do I embed a Kinescope video? =
+
+Paste a link on its own line or into the "Embed" block. Supported links:
+
+* `https://kinescope.io/{id}`
+* `https://kinescope.io/embed/{id}`
+
+If the video is restricted to specific domains in Kinescope, add your site to the allowed list.
+
+= Which VK links are supported? =
+
+* `https://vkvideo.ru/video-{owner}_{id}`
+* `https://vk.com/video-{owner}_{id}`
+* `https://vkvideo.ru/clip-{owner}_{id}`
+
+= I changed the settings, but the video looks the same =
+
+WordPress caches embeds. Open the "Tools" tab in the plugin settings, check "Clear Cache" and save.
+
 == Changelog ==
+
+= 1.10.0 (18.12.2026) =
+* Added Dzen video embeds (`dzen.ru/embed/…` links)
+* Added Kinescope video embeds (`kinescope.io/{id}` and `kinescope.io/embed/{id}` links)
+* Settings are split into tabs: "General" (applies to all services), "YouTube", "VK Video", "RuTube", "Dzen" and "Kinescope"; existing YouTube settings are migrated automatically
+* Added contextual help: click «?» next to a setting to open step-by-step instructions (YouTube API key, VK access token, supported links, clearing the cache)
+* Video data for Dzen and Kinescope is cached for a day; "Clear Cache" resets it
+* Fixed RuTube and VK links not being embedded at all since 1.9.2: their handlers were registered too late on the `init` hook
+* Fixed a PHP warning and a missing script in the block editor when creating or editing a post
+* Fixed VK videos without a preview: the preview is now taken from the current VK API response
+* Fixed a broken player for VK videos restricted by their owner and for VK videos embedded without an access token
+* Fixed the VK Video settings: the access token description pointed to Google and mentioned the YouTube API
+* No broken image is shown when a video has no preview
+* Added installation steps and FAQ about API keys and supported links to the readme
 
 = 1.9.4 (06.10.2026) =
 * Fixed YouTube playlist embeds never refreshing on the frontend: WordPress ignored the 1-hour cache TTL there, so playlists are now re-fetched once their cache is older than an hour
