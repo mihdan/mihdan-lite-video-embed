@@ -71,6 +71,28 @@ final class RuTubeTest extends TestCase {
 	}
 
 	/**
+	 * Allows oEmbed fallback when the main API omits the player URL.
+	 */
+	public function test_get_data_returns_empty_array_without_embed_url() {
+		$rutube = new RuTube();
+		$body   = json_encode(
+			[
+				'duration'    => 60,
+				'title'       => 'Video',
+				'description' => '',
+				'created_ts'  => 1700000000,
+				'html'        => '',
+			]
+		);
+
+		WP_Mock::userFunction( 'wp_remote_get' )->andReturn( [ 'body' => $body ] );
+		WP_Mock::userFunction( 'wp_remote_retrieve_response_code' )->andReturn( 200 );
+		WP_Mock::userFunction( 'wp_remote_retrieve_body' )->andReturn( $body );
+
+		$this->assertSame( [], $rutube->get_data( 'some-id' ) );
+	}
+
+	/**
 	 * Returns an empty array when the API responds with a non-200 status.
 	 */
 	public function test_get_data_returns_empty_array_on_error_response() {
